@@ -10,6 +10,7 @@ import (
 	"github.com/krzysztof-turowski/distributed-framework/leader/clique/async_humblet"
 	"github.com/krzysztof-turowski/distributed-framework/leader/clique/async_korach_moran_zaks"
 	"github.com/krzysztof-turowski/distributed-framework/leader/clique/async_loui_matsushita_west"
+	"github.com/krzysztof-turowski/distributed-framework/leader/clique/sync_kutten_robinson_tan_zhu"
 	"github.com/krzysztof-turowski/distributed-framework/lib"
 )
 
@@ -44,6 +45,14 @@ func TestAfekGafniB(t *testing.T) {
 	for n := 2; n <= 100; n++ {
 		nodes, runner := lib.BuildCompleteGraph(n)
 		async_afek_gafni_b.Run(nodes, runner)
+	}
+}
+
+func TestKuttenRobinsonTanZhu(t *testing.T) {
+	checkLogOutput()
+	for n := 2; n <= 100; n++ {
+		nodes, synchronizer := lib.BuildSynchronizedCompleteGraph(n)
+		sync_kutten_robinson_tan_zhu.Run(nodes, synchronizer, 3)
 	}
 }
 
@@ -84,5 +93,15 @@ func BenchmarkAfekGafniB(b *testing.B) {
 		rand.Seed(0)
 		nodes, runner := lib.BuildCompleteGraph(100)
 		async_afek_gafni_b.Run(nodes, runner)
+	}
+}
+
+func BenchmarkKuttenRobinsonTanZhu(b *testing.B) {
+	log.SetOutput(ioutil.Discard)
+
+	for i := 0; i < b.N; i++ {
+		rand.Seed(0)
+		nodes, synchronizer := lib.BuildSynchronizedCompleteGraph(100)
+		sync_kutten_robinson_tan_zhu.Run(nodes, synchronizer, 3)
 	}
 }

@@ -32,6 +32,9 @@ A collection of algorithms for _Distributed Systems_ course (winter semesters 20
 #### Synchronized oriented clique
 1. Humblet algorithm
 
+#### Synchronized clique
+1. Kutten-Robinson-Tan-Zhu algorithm
+
 #### Synchronized undirected graph
 1. Yo-Yo algorithm
 1. Casteigts-Métivier-Robson-Zemmari algorithm
