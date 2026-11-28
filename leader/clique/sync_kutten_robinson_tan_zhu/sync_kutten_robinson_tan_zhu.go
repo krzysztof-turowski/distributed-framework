@@ -7,13 +7,9 @@ import (
 	"encoding/json"
 	"log"
 	"math"
-	"time"
 
 	"github.com/krzysztof-turowski/distributed-framework/lib"
 )
-
-// RoundDelay is the pause between rounds.
-var RoundDelay time.Duration
 
 type statusType int
 
@@ -66,16 +62,24 @@ func totalRounds(k int) int {
 	return 2*k - 3
 }
 
-func isCandidateRound(t, k int) bool {
+// Rounds are named after the messages they carry. Messages of round t are sent
+// at the end of step t-1 (prepareOutgoing) and received in step t (handleReceived).
+
+func carriesCandidates(t, k int) bool {
 	return t < totalRounds(k) && t%2 == 1
 }
 
-func isAckRound(t int) bool {
-	return t%2 == 0 // l is odd, so every even round is an ACK round
+func carriesAcks(t int) bool {
+	return t%2 == 0 // l is odd, so every even round carries ACKs
 }
 
-func isFinalRound(t, k int) bool {
+func carriesAnnouncements(t, k int) bool {
 	return t == totalRounds(k)
+}
+
+// iterationOf maps both rounds 2i-1 (CANDIDATE) and 2i (ACK) to iteration i.
+func iterationOf(t int) int {
+	return (t + 1) / 2
 }
 
 // numberOfReferees returns ceil(n^(i/(k-1))), at most n-1.
@@ -123,10 +127,10 @@ func receiveFromAllPorts(v lib.Node) map[int]*message {
 
 // portOfHighestCandidate returns -1 if no candidate wrote.
 func portOfHighestCandidate(inbox map[int]*message) int {
-	ackPort, best := -1, -1
+	ackPort, highestID := -1, -1
 	for port, msg := range inbox {
-		if msg.ID > best {
-			ackPort, best = port, msg.ID
+		if msg.ID > highestID {
+			ackPort, highestID = port, msg.ID
 		}
 	}
 	return ackPort
@@ -164,15 +168,15 @@ func decideLeaderFromAnnouncements(v lib.Node, st *state, inbox map[int]*message
 // handleReceived returns the port to ACK next round (or -1) and whether the node finished.
 func handleReceived(v lib.Node, st *state, inbox map[int]*message) (int, bool) {
 	st.Round++
-	t := st.Round
+	receivedRound := st.Round
 
 	switch {
-	case isCandidateRound(t, st.K):
+	case carriesCandidates(receivedRound, st.K): // act as a referee
 		return portOfHighestCandidate(inbox), false
-	case isAckRound(t):
-		eliminateIfMissingAcks(v, st, inbox, t/2)
+	case carriesAcks(receivedRound): // act as a candidate
+		eliminateIfMissingAcks(v, st, inbox, iterationOf(receivedRound))
 		return -1, false
-	case isFinalRound(t, st.K):
+	case carriesAnnouncements(receivedRound, st.K):
 		decideLeaderFromAnnouncements(v, st, inbox)
 		return -1, true
 	}
@@ -180,25 +184,24 @@ func handleReceived(v lib.Node, st *state, inbox map[int]*message) (int, bool) {
 }
 
 func prepareOutgoing(v lib.Node, st *state, ackPort int) map[int]*message {
-	t := st.Round + 1
+	nextRound := st.Round + 1
 	outbox := make(map[int]*message)
 
 	switch {
-	case isCandidateRound(t, st.K):
+	case carriesCandidates(nextRound, st.K):
 		if st.Status == survivor {
-			iteration := (t + 1) / 2
-			st.Referees = numberOfReferees(v.GetSize(), iteration, st.K)
+			st.Referees = numberOfReferees(v.GetSize(), iterationOf(nextRound), st.K)
 			for port := 0; port < st.Referees; port++ {
 				outbox[port] = &message{Type: msgCandidate, ID: v.GetIndex()}
 			}
 		}
 
-	case isAckRound(t):
+	case carriesAcks(nextRound):
 		if ackPort >= 0 {
 			outbox[ackPort] = &message{Type: msgAck, ID: v.GetIndex()}
 		}
 
-	case isFinalRound(t, st.K):
+	case carriesAnnouncements(nextRound, st.K):
 		if st.Status == survivor {
 			for port := 0; port < v.GetOutChannelsCount(); port++ {
 				outbox[port] = &message{Type: msgAnnounce, ID: v.GetIndex()}
@@ -277,7 +280,7 @@ func Run(vertices []lib.Node, synchronizer lib.Synchronizer, k int) (int, int) {
 		log.Println("Node", v.GetIndex(), "about to run")
 		go run(v, k)
 	}
-	synchronizer.Synchronize(RoundDelay)
+	synchronizer.Synchronize(0)
 	messages, rounds := synchronizer.GetStats()
 	check(vertices)
 	// the synchronizer also counts the final receive-only round
