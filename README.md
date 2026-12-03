@@ -86,6 +86,7 @@ A collection of algorithms for _Distributed Systems_ course (winter semesters 20
 
 #### Synchronized maximal independent set
 1. Luby algorithm
+1. Luby algorithm B
 2. Métivier-Robson-Saheb-Djahromi-Zemmari algorithm (C)
 
 #### Synchronized dominating set
