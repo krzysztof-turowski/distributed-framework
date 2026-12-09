@@ -7,6 +7,7 @@ import (
 
 	"github.com/krzysztof-turowski/distributed-framework/graphs/mis/sync_karp_widgerson"
 	"github.com/krzysztof-turowski/distributed-framework/graphs/mis/sync_luby"
+	"github.com/krzysztof-turowski/distributed-framework/graphs/mis/sync_metivier_a"
 	"github.com/krzysztof-turowski/distributed-framework/graphs/mis/sync_metivier_c"
 )
 
@@ -19,6 +20,18 @@ func BenchmarkLuby(b *testing.B) {
 	log.SetOutput(io.Discard)
 	for iteration := 0; iteration < b.N; iteration++ {
 		sync_luby.Run(100, 0.75)
+	}
+}
+
+func TestMetivierA(t *testing.T) {
+	checkLogOutput()
+	sync_metivier_a.Run(100, 0.75)
+}
+
+func BenchmarkMetivierA(b *testing.B) {
+	log.SetOutput(io.Discard)
+	for iteration := 0; iteration < b.N; iteration++ {
+		sync_metivier_a.Run(100, 0.75)
 	}
 }
 
